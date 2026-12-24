@@ -595,7 +595,7 @@ private final class SelectionView: NSView {
         if active { loupe(ctx, at: p) }
     }
     // Magnifier circle: the actual pixels around the pointer, with the pointer's pixel outlined.
-    static let loupeSize: CGFloat = 130, loupeZoom: CGFloat = 6  // diameter and size of one image pixel, in points
+    static let loupeSize: CGFloat = 220, loupeZoom: CGFloat = 8  // diameter and size of one image pixel, in points
     // Up-right of the pointer, flipped at the display's edges; the 44 pt gap leaves room for the label on either side.
     func loupeCenter(_ p: CGPoint) -> CGPoint {
         let r = Self.loupeSize / 2
