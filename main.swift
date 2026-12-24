@@ -1411,9 +1411,9 @@ struct SettingsView: View {
                 Section("Experimental features") {
                     Text("Enable Clipboard history and Pomodoro from the menu bar. Clipboard history is stored unencrypted in Documents/NirTab.")
                         .font(.caption).foregroundStyle(.secondary)
-                    Toggle("Copy screenshots to clipboard and history (⌘⇧3 / ⌘⇧4)", isOn: $autoCopyScreenshots)
+                    Toggle("Copy full-screen screenshots to clipboard and history (⌘⇧3)", isOn: $autoCopyScreenshots)
                         .disabled(!clipboardEnabled)
-                    Text("When Clipboard history is on, screenshots go to Documents/NirTab instead of being saved on the Desktop.")
+                    Text("When Clipboard history is on, ⌘⇧3 screenshots go to Documents/NirTab instead of being saved on the Desktop.")
                         .font(.caption).foregroundStyle(.secondary)
                     Stepper("Focus: \(focusMinutes) minutes", value: $focusMinutes, in: 1...180)
                     Stepper("Break: \(breakMinutes) minutes", value: $breakMinutes, in: 1...60)
@@ -1465,7 +1465,9 @@ if CommandLine.arguments.contains("--test-extras") {
     testExtras()
     precondition(screenshotMode(20, [.maskCommand, .maskShift], historyEnabled: true, autoCopy: true) == .full)
     precondition(screenshotMode(21, [.maskCommand, .maskShift], historyEnabled: true, autoCopy: true) == .selection)
-    precondition(screenshotMode(21, [.maskCommand, .maskShift], historyEnabled: false, autoCopy: true) == nil)
+    precondition(screenshotMode(21, [.maskCommand, .maskShift], historyEnabled: false, autoCopy: false) == .selection)
+    precondition(screenshotMode(20, [.maskCommand, .maskShift], historyEnabled: false, autoCopy: true) == nil)
+    precondition(screenshotMode(21, [.maskCommand, .maskShift, .maskControl], historyEnabled: true, autoCopy: true) == nil)
     precondition(screenshotMode(20, [.maskCommand, .maskShift, .maskControl], historyEnabled: true, autoCopy: true) == nil)
     exit(0)
 }
@@ -1773,8 +1775,9 @@ func openSetup() {
 enum ScreenshotMode { case full, selection }
 func screenshotMode(_ code: Int64, _ flags: CGEventFlags,
                     historyEnabled: Bool, autoCopy: Bool) -> ScreenshotMode? {
-    guard historyEnabled && autoCopy && flags == [.maskCommand, .maskShift] else { return nil }
-    return code == 20 ? .full : code == 21 ? .selection : nil
+    guard flags == [.maskCommand, .maskShift] else { return nil }
+    if code == 21 { return .selection }  // ⌘⇧4 always opens Capture & Annotate
+    return code == 20 && historyEnabled && autoCopy ? .full : nil
 }
 func captureScreenshot() {
     let process = Process()
@@ -1819,12 +1822,8 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
     if !switcher.open && (type == .keyDown || type == .keyUp),
        let mode = screenshotMode(code, modifiers, historyEnabled: defaults.bool(forKey: "clipboardEnabled"),
                                  autoCopy: defaults.bool(forKey: "autoCopyScreenshots")) {
-        if mode == .selection {
-            event.flags.insert(.maskControl) // Let macOS handle its native selection/window UI.
-            return Unmanaged.passUnretained(event)
-        }
         if type == .keyDown && event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
-            DispatchQueue.main.async { captureScreenshot() }
+            DispatchQueue.main.async { mode == .selection ? openCapture() : captureScreenshot() }
         }
         return nil
     }
@@ -1970,7 +1969,8 @@ final class MenuBar: NSObject, NSMenuDelegate {
         }
 
         menu.addItem(.sectionHeader(title: "Tools"))
-        add(menu, "Capture & Annotate…", #selector(capture), symbol: "camera.viewfinder")
+        add(menu, "Capture & Annotate…", #selector(capture), key: "4", symbol: "camera.viewfinder")
+            .keyEquivalentModifierMask = [.command, .shift]
         let convert = NSMenu(); convert.delegate = docConvertMenu; docConvertMenu.menuNeedsUpdate(convert)
         menu.addItem(submenu("Convert Copied Document", convert, symbol: "doc.richtext"))
         let breaks = NSMenu(); breaks.delegate = coffeeBreak; coffeeBreak.menuNeedsUpdate(breaks)
@@ -1993,7 +1993,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
         }
         let clipboardIcon = add(experimental, "Clipboard Menu-Bar Icon", #selector(toggleClipboardIcon), symbol: "menubar.rectangle")
         clipboardIcon.state = defaults.bool(forKey: "clipboardIconEnabled") ? .on : .off
-        let screenshots = add(experimental, "Auto-Copy Screenshots (⌘⇧3 / ⌘⇧4)", #selector(toggleScreenshots), symbol: "camera")
+        let screenshots = add(experimental, "Auto-Copy Screenshots (⌘⇧3)", #selector(toggleScreenshots), symbol: "camera")
         screenshots.state = defaults.bool(forKey: "autoCopyScreenshots") ? .on : .off
         for i in [clipboardIcon, screenshots] { i.isEnabled = on }
         experimental.addItem(.sectionHeader(title: "Extras"))

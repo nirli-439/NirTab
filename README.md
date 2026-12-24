@@ -64,10 +64,10 @@ Actions can also be triggered without activating NirTab via `open -g 'nirtab://e
   Disabling stops capture but keeps saved history until you delete it.
   Enable **Clipboard Menu-Bar Icon** in Experimental for a separate clipboard icon; click it to open
   history. The preference survives restarts; disabling clipboard history hides the icon without clearing the preference.
-- **Automatically copy screenshots**: With Clipboard history on, ⌘⇧3 (full screen) and ⌘⇧4 (selection/window)
-  copy the image to the clipboard and save it in history under `~/Documents/NirTab/Clipboard/`. Screenshots taken this
+- **Automatically copy screenshots**: With Clipboard history on, ⌘⇧3 (full screen)
+  copies the image to the clipboard and saves it in history under `~/Documents/NirTab/Clipboard/`. Screenshots taken this
   way are not also saved on the Desktop. Turn this off in Experimental or Settings to restore macOS's normal
-  file-saving shortcuts. ⌃⌘⇧3/4 still use macOS's built-in clipboard shortcut.
+  file-saving shortcut. ⌘⇧4 always opens NirTab's Capture & Annotate; ⌃⌘⇧3/4 still use macOS's built-in clipboard shortcut.
 - **Pomodoro**: a second menu-bar icon shows the countdown. Start/pause/reset focus sessions or start a break from its
   menu. A coffee popup appears when focus ends and the break timer starts. Configure focus/break minutes in Settings.
 - **Keep Mac awake**: turn on the separate cup from Experimental (Keep Mac Awake). Click the cup to start/stop preventing sleep;
