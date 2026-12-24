@@ -268,7 +268,7 @@ private func zip3<A, B, C>(_ a: [A], _ b: [B], _ c: [C]) -> [(A, B, C)] { zip(a,
 private extension NSToolbarItem.Identifier {
     static let tools = Self("capture.tools"), style = Self("capture.style"), shadow = Self("capture.shadow"),
                color = Self("capture.color"), undo = Self("capture.undo"), clear = Self("capture.clear"),
-               ocr = Self("capture.ocr"), save = Self("capture.save"), copy = Self("capture.copy")
+               ocr = Self("capture.ocr"), save = Self("capture.save"), trash = Self("capture.trash"), copy = Self("capture.copy")
 }
 
 // Apple Markup-style editor: native unified toolbar (tools, shape style, shadow, color, undo), title + size subtitle,
@@ -347,7 +347,7 @@ private final class CaptureEditor: NSObject, NSWindowDelegate, NSToolbarDelegate
 
     // MARK: Toolbar
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.tools, .style, .shadow, .color, .space, .undo, .clear, .flexibleSpace, .ocr, .save, .copy]
+        [.tools, .style, .shadow, .color, .space, .undo, .clear, .flexibleSpace, .trash, .ocr, .save, .copy]
     }
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { toolbarDefaultItemIdentifiers(toolbar) }
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier id: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
@@ -386,6 +386,10 @@ private final class CaptureEditor: NSObject, NSWindowDelegate, NSToolbarDelegate
         case .undo: return button("Undo", "arrow.uturn.backward", #selector(undo))
         case .clear: return button("Clear All", "eraser", #selector(reset))
         case .ocr: return button("Copy Text", "text.viewfinder", #selector(copyText))
+        case .trash:
+            let item = button("Discard Capture (Esc)", "trash", #selector(discard))
+            item.image = item.image?.withSymbolConfiguration(.init(paletteColors: [.systemRed]))
+            return item
         case .save: return button("Save…", "square.and.arrow.down", #selector(savePNG))
         case .copy:
             let b = NSButton(title: "Copy", target: self, action: #selector(copyPNG))
@@ -440,6 +444,7 @@ private final class CaptureEditor: NSObject, NSWindowDelegate, NSToolbarDelegate
         if canvas.crop != nil && canvas.marks.count <= canvas.cropAfterMarks { canvas.crop = nil }
         else if !canvas.marks.isEmpty { canvas.marks.removeLast() }
     }
+    @objc private func discard() { window.close() }
     @objc private func reset() { canvas.commitText(); canvas.marks.removeAll(); canvas.crop = nil }
     @objc private func copyPNG() {
         canvas.commitText()
@@ -544,10 +549,12 @@ private final class SelectionView: NSView {
     override func cursorUpdate(with event: NSEvent) { NSCursor.crosshair.set() }
     private func track(_ e: NSEvent) {
         let p = convert(e.locationInWindow, from: nil).applying(.init(translationX: area.minX, y: area.minY))
-        state.active = state.views.first { $0.area.contains(p) }?.area ?? state.active
+        let before = state.active
+        state.active = state.views.first { $0.area.contains(p) }?.area ?? before
         state.pointer = CGPoint(x: p.x.rounded(), y: p.y.rounded())
         needsDisplay = true
-        state.views.forEach { $0.needsDisplay = true }
+        // While aiming, only the display the pointer is on (or just left) changes.
+        for v in state.views where state.anchor != nil || v.area == state.active || v.area == before { v.needsDisplay = true }
     }
     override func mouseMoved(with event: NSEvent) { track(event) }
     override func mouseDown(with event: NSEvent) { track(event); state.anchor = state.pointer }
@@ -657,6 +664,7 @@ private final class CaptureSelection {
             window.isOpaque = false
             window.backgroundColor = .clear
             window.hasShadow = false
+            window.animationBehavior = .none
             window.ignoresMouseEvents = false
             window.acceptsMouseMovedEvents = true
             window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
@@ -714,9 +722,18 @@ func openCapture() {
     Task { @MainActor in
         defer { captureStarting = false }
         do {
-            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             let top = NSScreen.screens.first?.frame.maxY ?? 0
             var displays: [(screen: NSScreen, shot: DisplayShot)] = []
+            if #available(macOS 15.2, *) {  // all displays at once, and no window list to fetch
+                let shots = NSScreen.screens.map { screen in
+                    let area = flipY(screen.frame, mainTop: top)
+                    return (screen, area, Task { try await SCScreenshotManager.captureImage(in: area) })
+                }
+                for (screen, area, shot) in shots { displays.append((screen, DisplayShot(area: area, image: try await shot.value))) }
+                captureSelection = CaptureSelection(displays)
+                return
+            }
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             for screen in NSScreen.screens {
                 let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
                 guard let display = content.displays.first(where: { $0.displayID == id }) else { continue }
@@ -806,7 +823,9 @@ func testCapture() {
     precondition(editor.canvas.marks.count == 1 && editor.canvas.marks[0].text == "Hello" && editor.canvas.marks[0].color == .systemBlue,
                  "In-place text not committed")
     precondition(editor.window.subtitle == "160 × 90", "subtitle \(editor.window.subtitle)")
-    editor.window.close()
+    editor.window.makeKeyAndOrderFront(nil)
+    guard let trash = editor.window.toolbar?.items.first(where: { $0.itemIdentifier == .trash }) else { preconditionFailure("No trash button") }
+    precondition(NSApp.sendAction(trash.action!, to: trash.target, from: trash) && !editor.window.isVisible, "Trash should close the editor")
     let ocrRep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 640, pixelsHigh: 160,
                                   bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
                                   colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!

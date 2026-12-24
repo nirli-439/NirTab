@@ -93,7 +93,7 @@ resolution, then lets you select an area on any display, or drag across several:
 a magnifier circle shows the pixels under it, and dragging
 shows the selection's width × height (click or Return = the display under the pointer, Esc = cancel). The editor follows macOS Markup:
 a native toolbar with Arrow / Rectangle / Oval / Text / Crop (keys A R O T C), Shape Style (3 line widths), Shadow
-(off + 3 levels), Color (8 Markup colors), Undo (⌘Z) and Clear All; the title bar shows the image size. Text is typed
+(off + 3 levels), Color (8 Markup colors), Undo (⌘Z) and Clear All; the red trash discards the capture; the title bar shows the image size. Text is typed
 right on the image (click, type, Return). **Copy** (⌘C) copies a PNG (also added to clipboard history if enabled),
 **Save…** (⌘S) saves it, Esc closes; **Copy Text** uses macOS Vision OCR to copy recognized text. This is an independent implementation inspired
 by Capso's workflow; **not a copy of Capso's BSL source**.
