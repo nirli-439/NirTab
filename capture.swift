@@ -530,6 +530,7 @@ private final class SelectionView: NSView {
     var onDone: (CGRect?) -> Void = { _ in }  // nil = cancelled; .zero = whole display under the pointer
     var state = SelectionState()
     lazy var area = frame  // this display, in desktop points
+    var image: CGImage?  // the frozen capture, for the magnifier
     private var selection: CGRect? { state.anchor.flatMap { a in state.pointer.map { p in
         CGRect(x: min(a.x, p.x), y: min(a.y, p.y), width: abs(p.x - a.x), height: abs(p.y - a.y)) } } }
     override var isFlipped: Bool { true }  // top-left origin, like screen coordinates people read
@@ -591,6 +592,43 @@ private final class SelectionView: NSView {
             ctx.setLineDash(phase: 0, lengths: [])
             label("x \(Int(p.x - area.minX))   y \(Int(p.y - area.minY))", near: p)
         }
+        if active { loupe(ctx, at: p) }
+    }
+    // Magnifier circle: the actual pixels around the pointer, with the pointer's pixel outlined.
+    static let loupeSize: CGFloat = 130, loupeZoom: CGFloat = 6  // diameter and size of one image pixel, in points
+    // Up-right of the pointer, flipped at the display's edges; the 44 pt gap leaves room for the label on either side.
+    func loupeCenter(_ p: CGPoint) -> CGPoint {
+        let r = Self.loupeSize / 2
+        return CGPoint(x: p.x + 14 + 2 * r > area.maxX - 4 ? p.x - 14 - r : p.x + 14 + r,
+                       y: p.y - 44 - 2 * r < area.minY + 4 ? p.y + 44 + r : p.y - 44 - r)
+    }
+    private func loupe(_ ctx: CGContext, at p: CGPoint) {
+        guard let image else { return }
+        let zoom = Self.loupeZoom, c = loupeCenter(p), scale = CGFloat(image.width) / area.width
+        let px = min(max(((p.x - area.minX) * scale).rounded(.down), 0), CGFloat(image.width - 1))
+        let py = min(max(((p.y - area.minY) * scale).rounded(.down), 0), CGFloat(image.height - 1))
+        let n = (Self.loupeSize / zoom / 2).rounded(.up)
+        let source = CGRect(x: px - n, y: py - n, width: 2 * n + 1, height: 2 * n + 1)
+            .intersection(CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        guard let pixels = image.cropping(to: source) else { return }
+        let circle = CGRect(x: c.x - Self.loupeSize / 2, y: c.y - Self.loupeSize / 2, width: Self.loupeSize, height: Self.loupeSize)
+        let cell = CGRect(x: c.x - zoom / 2, y: c.y - zoom / 2, width: zoom, height: zoom)
+        ctx.saveGState()
+        ctx.setShadow(offset: .zero, blur: 8, color: NSColor.black.withAlphaComponent(0.6).cgColor)
+        ctx.setFillColor(NSColor.black.cgColor)
+        ctx.fillEllipse(in: circle)
+        ctx.restoreGState()
+        ctx.saveGState()
+        ctx.addEllipse(in: circle); ctx.clip()
+        ctx.interpolationQuality = .none
+        ctx.translateBy(x: cell.minX + (source.minX - px) * zoom, y: cell.minY + (source.maxY - py) * zoom)
+        ctx.scaleBy(x: 1, y: -1)  // the view is flipped, images are not
+        ctx.draw(pixels, in: CGRect(x: 0, y: 0, width: source.width * zoom, height: source.height * zoom))
+        ctx.restoreGState()
+        ctx.setLineWidth(1)
+        ctx.setStrokeColor(NSColor.black.cgColor); ctx.stroke(cell.insetBy(dx: -1.5, dy: -1.5))
+        ctx.setStrokeColor(NSColor.white.cgColor); ctx.stroke(cell.insetBy(dx: -0.5, dy: -0.5))
+        ctx.setLineWidth(2); ctx.strokeEllipse(in: circle)
     }
     // Rounded dark pill next to a point, kept inside the screen.
     private func label(_ text: String, near p: CGPoint) {
@@ -630,6 +668,7 @@ private final class CaptureSelection {
             let view = SelectionView(frame: frozen.frame)
             view.state = state
             view.area = shot.area
+            view.image = shot.image
             state.views.append(view)
             frozen.addSubview(view)
             window.contentView = frozen
@@ -801,6 +840,25 @@ func testCaptureSelection() {
     precondition(result == CGRect(x: 250, y: 200, width: 550, height: 250), "selection rect \(String(describing: result))")
     v.mouseDown(with: ev(.leftMouseDown, 300, 300)); v.mouseUp(with: ev(.leftMouseUp, 301, 300))
     precondition(result == .zero, "click should select the whole display")
+    // Magnifier: its center shows the pixel under the pointer, upright, and it stays on the display in every corner.
+    let marked = CGContext(data: nil, width: 1200, height: 750, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    marked.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1)); marked.fill(CGRect(x: 0, y: 0, width: 1200, height: 750))
+    marked.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)); marked.fill(CGRect(x: 400, y: 449, width: 1, height: 1))    // under the pointer
+    marked.setFillColor(CGColor(srgbRed: 0, green: 1, blue: 0, alpha: 1)); marked.fill(CGRect(x: 400, y: 454, width: 1, height: 1))    // 5 px above it
+    v.image = marked.makeImage()
+    v.state.anchor = nil
+    v.mouseMoved(with: ev(.mouseMoved, 400, 450))
+    let shown = v.bitmapImageRepForCachingDisplay(in: v.bounds)!, k = CGFloat(shown.pixelsWide) / v.bounds.width
+    v.cacheDisplay(in: v.bounds, to: shown)
+    let mid = v.loupeCenter(CGPoint(x: 400, y: 300))
+    func seen(_ dy: CGFloat) -> NSColor { shown.colorAt(x: Int(mid.x * k), y: Int((mid.y + dy) * k))!.usingColorSpace(.sRGB)! }
+    precondition(seen(0).redComponent > 0.8 && seen(0).blueComponent < 0.4, "magnifier center \(seen(0))")
+    precondition(seen(-5 * SelectionView.loupeZoom).greenComponent > 0.8, "magnifier upside down")
+    for p in [CGPoint(x: 0, y: 0), CGPoint(x: 1200, y: 0), CGPoint(x: 0, y: 750), CGPoint(x: 1200, y: 750)] {
+        let c = v.loupeCenter(p), half = SelectionView.loupeSize / 2
+        precondition(v.bounds.contains(CGRect(x: c.x - half, y: c.y - half, width: 2 * half, height: 2 * half)), "magnifier off screen at \(p)")
+    }
     // Two displays, the left one at 1x and the main one at 2x: a drag started on the main display spans both.
     let state = SelectionState(), left = SelectionView(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
     left.area = CGRect(x: -100, y: 20, width: 100, height: 100)
@@ -851,6 +909,7 @@ func snapshotCapture(_ dir: String) {
     }
     editor.window.close()
     let sel = SelectionView(frame: CGRect(x: 0, y: 0, width: 900, height: 560))
+    sel.image = rep.cgImage
     let frozen = NSImageView(frame: sel.frame)
     frozen.image = NSImage(cgImage: rep.cgImage!, size: sel.frame.size); frozen.imageScaling = .scaleAxesIndependently
     frozen.addSubview(sel)
