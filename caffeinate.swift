@@ -130,13 +130,40 @@ final class Caffeinate: NSObject, NSMenuDelegate {
     private func update(now: Date = Date()) {
         guard let button = item?.button else { return }
         let active = !assertions.isEmpty
-        let image = NSImage(systemSymbolName: active ? "cup.and.saucer.fill" : "cup.and.saucer",
-                            accessibilityDescription: active ? "Caffeinate on" : "Caffeinate off")
+        let image = active ? Caffeinate.steamingCup()
+            : NSImage(systemSymbolName: "cup.and.saucer", accessibilityDescription: "Caffeinate off")
         image?.isTemplate = true
         button.image = image
         button.title = active && deadline != nil ? " " + countdown(deadline!.timeIntervalSince(now)) : ""
         button.toolTip = error ?? (active ? "Caffeinate on — click to turn off; right-click for settings" :
                                     "Caffeinate off — click to turn on; right-click for settings")
+    }
+
+    // Filled cup with three steam wisps rising from it — the "on" state.
+    private static func steamingCup() -> NSImage? {
+        let config = NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)
+        guard let cup = NSImage(systemSymbolName: "cup.and.saucer.fill", accessibilityDescription: nil)?
+            .withSymbolConfiguration(config) else { return nil }
+        let cupSize = cup.size
+        let image = NSImage(size: NSSize(width: max(cupSize.width, 16), height: 18), flipped: false) { rect in
+            let cupRect = NSRect(x: (rect.width - cupSize.width) / 2, y: 0, width: cupSize.width, height: cupSize.height)
+            cup.draw(in: cupRect)
+            NSColor.black.setStroke()
+            let top = cupRect.maxY + 0.5, length = rect.height - top - 0.5
+            let mouth = cupRect.minX + cupSize.width * 0.42 // cup body sits left of the handle
+            for dx: CGFloat in [-3.2, 0, 3.2] {
+                let x = mouth + dx, wisp = NSBezierPath()
+                wisp.lineWidth = 1.2; wisp.lineCapStyle = .round
+                wisp.move(to: NSPoint(x: x, y: top))
+                wisp.curve(to: NSPoint(x: x, y: top + length),
+                           controlPoint1: NSPoint(x: x + 1.6, y: top + length * 0.33),
+                           controlPoint2: NSPoint(x: x - 1.6, y: top + length * 0.66))
+                wisp.stroke()
+            }
+            return true
+        }
+        image.accessibilityDescription = "Caffeinate on"
+        return image
     }
 
     private func countdown(_ seconds: TimeInterval) -> String {
