@@ -493,19 +493,44 @@ private final class CaptureEditor: NSObject, NSWindowDelegate, NSToolbarDelegate
 
 private var captureEditor: CaptureEditor?
 private var captureSelection: CaptureSelection?
+private var captureStarting = false
 
-// Area selection over a frozen capture of the display: the screen dims a little, a crosshair shows the pointer's
+// Area selection over a frozen capture of every display; one drag may span displays. The screen dims a little, a crosshair shows the pointer's
 // x, y (points from the display's top-left), dragging shows the selection's width × height, and releasing opens
 // the editor with that area. A click or Return takes the whole display; Esc cancels.
 private final class SelectionWindow: NSWindow {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
 }
+// One frozen display. All capture geometry is in "desktop" points: global, top-left origin at the main display.
+private struct DisplayShot { let area: CGRect; let image: CGImage }
+// The selected area as one image, at the sharpest scale among the displays it touches. Gaps between displays stay transparent.
+private func stitch(_ shots: [DisplayShot], _ r: CGRect) -> CGImage? {
+    let hit = shots.filter { let i = $0.area.intersection(r); return i.width > 0 && i.height > 0 }
+    guard let scale = hit.map({ CGFloat($0.image.width) / $0.area.width }).max() else { return nil }
+    func context(_ space: CGColorSpace) -> CGContext? {
+        CGContext(data: nil, width: Int((r.width * scale).rounded()), height: Int((r.height * scale).rounded()), bitsPerComponent: 8,
+                  bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+    }
+    guard let ctx = hit[0].image.colorSpace.flatMap(context) ?? context(CGColorSpace(name: CGColorSpace.sRGB)!) else { return nil }
+    ctx.interpolationQuality = .high
+    for s in hit {
+        ctx.draw(s.image, in: CGRect(x: (s.area.minX - r.minX) * scale, y: (r.maxY - s.area.maxY) * scale,
+                                     width: s.area.width * scale, height: s.area.height * scale))
+    }
+    return ctx.makeImage()
+}
+// Pointer and drag shared by the overlays: macOS keeps sending a drag to the window it started in.
+private final class SelectionState {
+    var pointer: CGPoint?, anchor: CGPoint?
+    var active: CGRect?  // display under the pointer
+    var views: [SelectionView] = []
+}
 private final class SelectionView: NSView {
-    var onDone: (CGRect?) -> Void = { _ in }  // nil = cancelled; .zero = whole display
-    private var pointer: CGPoint?
-    private var anchor: CGPoint?
-    private var selection: CGRect? { anchor.flatMap { a in pointer.map { p in
+    var onDone: (CGRect?) -> Void = { _ in }  // nil = cancelled; .zero = whole display under the pointer
+    var state = SelectionState()
+    lazy var area = frame  // this display, in desktop points
+    private var selection: CGRect? { state.anchor.flatMap { a in state.pointer.map { p in
         CGRect(x: min(a.x, p.x), y: min(a.y, p.y), width: abs(p.x - a.x), height: abs(p.y - a.y)) } } }
     override var isFlipped: Bool { true }  // top-left origin, like screen coordinates people read
     override var acceptsFirstResponder: Bool { true }
@@ -516,15 +541,18 @@ private final class SelectionView: NSView {
         addTrackingArea(NSTrackingArea(rect: bounds, options: [.mouseMoved, .activeAlways, .inVisibleRect, .cursorUpdate], owner: self))
     }
     override func cursorUpdate(with event: NSEvent) { NSCursor.crosshair.set() }
-    private func point(_ e: NSEvent) -> CGPoint {
-        let p = convert(e.locationInWindow, from: nil)
-        return CGPoint(x: min(max(p.x, 0), bounds.width).rounded(), y: min(max(p.y, 0), bounds.height).rounded())
+    private func track(_ e: NSEvent) {
+        let p = convert(e.locationInWindow, from: nil).applying(.init(translationX: area.minX, y: area.minY))
+        state.active = state.views.first { $0.area.contains(p) }?.area ?? state.active
+        state.pointer = CGPoint(x: p.x.rounded(), y: p.y.rounded())
+        needsDisplay = true
+        state.views.forEach { $0.needsDisplay = true }
     }
-    override func mouseMoved(with event: NSEvent) { pointer = point(event); needsDisplay = true }
-    override func mouseDown(with event: NSEvent) { anchor = point(event); pointer = anchor; needsDisplay = true }
-    override func mouseDragged(with event: NSEvent) { pointer = point(event); needsDisplay = true }
+    override func mouseMoved(with event: NSEvent) { track(event) }
+    override func mouseDown(with event: NSEvent) { track(event); state.anchor = state.pointer }
+    override func mouseDragged(with event: NSEvent) { track(event) }
     override func mouseUp(with event: NSEvent) {
-        pointer = point(event)
+        track(event)
         guard let r = selection, r.width >= 4, r.height >= 4 else { onDone(.zero); return }
         onDone(r)
     }
@@ -537,29 +565,31 @@ private final class SelectionView: NSView {
     }
     override func draw(_ dirtyRect: NSRect) {
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        ctx.translateBy(x: -area.minX, y: -area.minY)  // draw in desktop points
+        let active = state.active == nil || state.active == area  // crosshair and readout only on the pointer's display
         // Light dim everywhere except the selection.
-        ctx.addRect(bounds)
-        if let r = selection { ctx.addRect(r) }
+        ctx.addRect(area)
+        if let r = selection?.intersection(area), !r.isEmpty { ctx.addRect(r) }
         ctx.setFillColor(NSColor.black.withAlphaComponent(0.28).cgColor)
         ctx.fillPath(using: .evenOdd)
-        guard let p = pointer else { return }
+        guard let p = state.pointer else { return }
         if let r = selection {
             ctx.setShadow(offset: .zero, blur: 6, color: NSColor.black.withAlphaComponent(0.6).cgColor)
             ctx.setStrokeColor(NSColor.white.cgColor)
             ctx.setLineWidth(1.5)
             ctx.stroke(r.insetBy(dx: -0.75, dy: -0.75))
             ctx.setShadow(offset: .zero, blur: 0)
-            label("\(Int(r.width)) × \(Int(r.height))", near: CGPoint(x: r.maxX, y: r.maxY))
-        } else {
+            if active { label("\(Int(r.width)) × \(Int(r.height))", near: CGPoint(x: min(r.maxX, area.maxX), y: min(r.maxY, area.maxY))) }
+        } else if active {
             // Crosshair through the pointer.
             ctx.setStrokeColor(NSColor.white.withAlphaComponent(0.55).cgColor)
             ctx.setLineWidth(1)
             ctx.setLineDash(phase: 0, lengths: [5, 4])
-            ctx.move(to: CGPoint(x: p.x + 0.5, y: 0)); ctx.addLine(to: CGPoint(x: p.x + 0.5, y: bounds.height))
-            ctx.move(to: CGPoint(x: 0, y: p.y + 0.5)); ctx.addLine(to: CGPoint(x: bounds.width, y: p.y + 0.5))
+            ctx.move(to: CGPoint(x: p.x + 0.5, y: area.minY)); ctx.addLine(to: CGPoint(x: p.x + 0.5, y: area.maxY))
+            ctx.move(to: CGPoint(x: area.minX, y: p.y + 0.5)); ctx.addLine(to: CGPoint(x: area.maxX, y: p.y + 0.5))
             ctx.strokePath()
             ctx.setLineDash(phase: 0, lengths: [])
-            label("x \(Int(p.x))   y \(Int(p.y))", near: p)
+            label("x \(Int(p.x - area.minX))   y \(Int(p.y - area.minY))", near: p)
         }
     }
     // Rounded dark pill next to a point, kept inside the screen.
@@ -568,8 +598,8 @@ private final class SelectionView: NSView {
             .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold), .foregroundColor: NSColor.white]
         let size = (text as NSString).size(withAttributes: attrs)
         var box = CGRect(x: p.x + 14, y: p.y + 14, width: size.width + 16, height: size.height + 8)
-        if box.maxX > bounds.maxX - 4 { box.origin.x = p.x - 14 - box.width }
-        if box.maxY > bounds.maxY - 4 { box.origin.y = p.y - 14 - box.height }
+        if box.maxX > area.maxX - 4 { box.origin.x = p.x - 14 - box.width }
+        if box.maxY > area.maxY - 4 { box.origin.y = p.y - 14 - box.height }
         let shadow = NSShadow(); shadow.shadowBlurRadius = 6; shadow.shadowColor = .black.withAlphaComponent(0.5)
         NSGraphicsContext.saveGraphicsState()
         shadow.set()
@@ -579,43 +609,51 @@ private final class SelectionView: NSView {
         (text as NSString).draw(at: CGPoint(x: box.minX + 8, y: box.minY + 4), withAttributes: attrs)
     }
 }
-private final class CaptureSelection: NSObject {
-    let window: SelectionWindow
-    init(screen: NSScreen, image: CGImage) {
-        window = SelectionWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
-        super.init()
-        window.level = .screenSaver
-        window.isOpaque = false
-        window.backgroundColor = .clear
-        window.hasShadow = false
-        window.ignoresMouseEvents = false
-        window.acceptsMouseMovedEvents = true
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        window.isReleasedWhenClosed = false
-        // The frozen capture underneath, so what you select is exactly what you get.
-        let frozen = NSImageView(frame: CGRect(origin: .zero, size: screen.frame.size))
-        frozen.image = NSImage(cgImage: image, size: screen.frame.size)
-        frozen.imageScaling = .scaleAxesIndependently
-        let view = SelectionView(frame: frozen.frame)
-        frozen.addSubview(view)
-        window.contentView = frozen
-        let scale = CGFloat(image.width) / screen.frame.width
-        view.onDone = { [weak self] rect in
-            self?.window.orderOut(nil)
-            captureSelection = nil
-            guard let rect else { return }
-            let pixels = CGRect(x: rect.minX * scale, y: rect.minY * scale, width: rect.width * scale, height: rect.height * scale).integral
-            let chosen = rect == .zero ? image : (image.cropping(to: pixels) ?? image)
-            captureEditor = CaptureEditor(image: chosen)
+private final class CaptureSelection {
+    private var windows: [SelectionWindow] = []
+    init(_ displays: [(screen: NSScreen, shot: DisplayShot)]) {
+        let state = SelectionState(), mouse = NSEvent.mouseLocation
+        for (screen, shot) in displays {
+            let window = SelectionWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            window.level = .screenSaver
+            window.isOpaque = false
+            window.backgroundColor = .clear
+            window.hasShadow = false
+            window.ignoresMouseEvents = false
+            window.acceptsMouseMovedEvents = true
+            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            window.isReleasedWhenClosed = false
+            // The frozen capture underneath, so what you select is exactly what you get.
+            let frozen = NSImageView(frame: CGRect(origin: .zero, size: screen.frame.size))
+            frozen.image = NSImage(cgImage: shot.image, size: screen.frame.size)
+            frozen.imageScaling = .scaleAxesIndependently
+            let view = SelectionView(frame: frozen.frame)
+            view.state = state
+            view.area = shot.area
+            state.views.append(view)
+            frozen.addSubview(view)
+            window.contentView = frozen
+            windows.append(window)
+            view.onDone = { [weak self] rect in
+                self?.windows.forEach { $0.orderOut(nil) }
+                state.views = []  // break the view ↔ state cycle
+                captureSelection = nil
+                guard let rect else { return }
+                guard let image = stitch(displays.map(\.shot), rect == .zero ? state.active ?? shot.area : rect) else {
+                    captureError("Could not crop the capture."); return
+                }
+                captureEditor = CaptureEditor(image: image)
+            }
         }
         NSApp.activate(ignoringOtherApps: true)
+        windows.forEach { $0.orderFrontRegardless() }
+        let i = displays.firstIndex { NSMouseInRect(mouse, $0.screen.frame, false) } ?? 0
+        let window = windows[i], view = state.views[i]
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(view)
-        if let p = Optional(window.mouseLocationOutsideOfEventStream) {
-            view.mouseMoved(with: NSEvent.mouseEvent(with: .mouseMoved, location: p, modifierFlags: [], timestamp: 0,
-                                                     windowNumber: window.windowNumber, context: nil, eventNumber: 0,
-                                                     clickCount: 0, pressure: 0)!)
-        }
+        view.mouseMoved(with: NSEvent.mouseEvent(with: .mouseMoved, location: window.mouseLocationOutsideOfEventStream, modifierFlags: [],
+                                                 timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                                 clickCount: 0, pressure: 0)!)
     }
 }
 private func captureError(_ message: String, window: NSWindow? = nil) {
@@ -632,27 +670,29 @@ func openCapture() {
         captureError("Screen Recording permission is required. Enable NirTab in System Settings → Privacy & Security → Screen & System Audio Recording, then restart NirTab.")
         return
     }
-    let location = NSEvent.mouseLocation
-    let screen = NSScreen.screens.first { $0.frame.contains(location) } ?? NSScreen.main
-    let displayID = screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
-    guard let displayID = displayID else { captureError("No display found under the pointer."); return }
+    guard !captureStarting else { return }
+    captureStarting = true
     Task { @MainActor in
+        defer { captureStarting = false }
         do {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-            guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
-                captureError("The selected display is unavailable."); return
+            let top = NSScreen.screens.first?.frame.maxY ?? 0
+            var displays: [(screen: NSScreen, shot: DisplayShot)] = []
+            for screen in NSScreen.screens {
+                let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
+                guard let display = content.displays.first(where: { $0.displayID == id }) else { continue }
+                let config = SCStreamConfiguration()
+                // Full Retina resolution (the frame is in points).
+                config.width = Int(screen.frame.width * screen.backingScaleFactor)
+                config.height = Int(screen.frame.height * screen.backingScaleFactor)
+                config.showsCursor = false
+                let image = try await SCScreenshotManager.captureImage(
+                    contentFilter: SCContentFilter(display: display, excludingWindows: []), configuration: config)
+                displays.append((screen, DisplayShot(area: flipY(screen.frame, mainTop: top), image: image)))
             }
-            let config = SCStreamConfiguration()
-            // Full Retina resolution (CGDisplayPixelsWide is in points on scaled displays).
-            let backing = screen?.backingScaleFactor ?? 1
-            config.width = Int(CGFloat(CGDisplayPixelsWide(displayID)) * backing)
-            config.height = Int(CGFloat(CGDisplayPixelsHigh(displayID)) * backing)
-            config.showsCursor = false
-            let image = try await SCScreenshotManager.captureImage(
-                contentFilter: SCContentFilter(display: display, excludingWindows: []), configuration: config)
-            guard let screen else { captureEditor = CaptureEditor(image: image); return }
-            captureSelection = CaptureSelection(screen: screen, image: image)
-        } catch { captureError("Could not capture the display: \(error.localizedDescription)") }
+            guard !displays.isEmpty else { captureError("No display is available to capture."); return }
+            captureSelection = CaptureSelection(displays)
+        } catch { captureError("Could not capture the displays: \(error.localizedDescription)") }
     }
 }
 
@@ -761,6 +801,25 @@ func testCaptureSelection() {
     precondition(result == CGRect(x: 250, y: 200, width: 550, height: 250), "selection rect \(String(describing: result))")
     v.mouseDown(with: ev(.leftMouseDown, 300, 300)); v.mouseUp(with: ev(.leftMouseUp, 301, 300))
     precondition(result == .zero, "click should select the whole display")
+    // Two displays, the left one at 1x and the main one at 2x: a drag started on the main display spans both.
+    let state = SelectionState(), left = SelectionView(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+    left.area = CGRect(x: -100, y: 20, width: 100, height: 100)
+    left.state = state; v.state = state; state.views = [v, left]
+    v.mouseDown(with: ev(.leftMouseDown, 40, 720)); v.mouseDragged(with: ev(.leftMouseDragged, -60, 670))
+    precondition(state.active == left.area, "pointer display not tracked")
+    v.mouseUp(with: ev(.leftMouseUp, -60, 670))
+    precondition(result == CGRect(x: -60, y: 30, width: 100, height: 50), "spanning rect \(String(describing: result))")
+    func solid(_ w: Int, _ h: Int, _ color: CGColor) -> CGImage {
+        let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        c.setFillColor(color); c.fill(CGRect(x: 0, y: 0, width: w, height: h)); return c.makeImage()!
+    }
+    let shots = [DisplayShot(area: v.area, image: solid(2400, 1500, CGColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))),
+                 DisplayShot(area: left.area, image: solid(100, 100, CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)))]
+    let out = NSBitmapImageRep(cgImage: stitch(shots, CGRect(x: -60, y: 0, width: 100, height: 50))!)
+    precondition(out.pixelsWide == 200 && out.pixelsHigh == 100, "stitched size")
+    precondition(out.colorAt(x: 60, y: 70)!.redComponent > 0.9 && out.colorAt(x: 160, y: 70)!.blueComponent > 0.9, "stitched sides")
+    precondition(out.colorAt(x: 60, y: 10)!.alphaComponent == 0, "gap above the shorter display should be transparent")
     print("Capture selection PASS")
 }
 

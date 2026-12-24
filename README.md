@@ -88,9 +88,9 @@ iPhone/iPad monitoring, battery history and coconutBattery's other features are 
 **More Tools → Install DisplayLink Manager…** opens Synaptics' official macOS downloads page. Choose the installer there and follow
 its setup instructions; NirTab does not silently install drivers or change Screen Recording permissions.
 
-**Capture & Annotate…** (menu bar, or `open -g 'nirtab://capture'`) captures the display under the pointer at full
-resolution, then lets you select an area: the screen dims slightly, a crosshair shows the pointer's x, y, and dragging
-shows the selection's width × height (click or Return = whole display, Esc = cancel). The editor follows macOS Markup:
+**Capture & Annotate…** (menu bar, or `open -g 'nirtab://capture'`) captures every display at full
+resolution, then lets you select an area on any display, or drag across several: the screens dim slightly, a crosshair shows the pointer's x, y, and dragging
+shows the selection's width × height (click or Return = the display under the pointer, Esc = cancel). The editor follows macOS Markup:
 a native toolbar with Arrow / Rectangle / Oval / Text / Crop (keys A R O T C), Shape Style (3 line widths), Shadow
 (off + 3 levels), Color (8 Markup colors), Undo (⌘Z) and Clear All; the title bar shows the image size. Text is typed
 right on the image (click, type, Return). **Copy** (⌘C) copies a PNG (also added to clipboard history if enabled),
