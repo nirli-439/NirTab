@@ -209,6 +209,7 @@ func snapshotUI(_ dir: String) {
         ("menuheader", AnyView(MenuHeaderView(working: true, key: "⌘").background(Color(nsColor: .windowBackgroundColor)))),
         ("settings", AnyView(SettingsView())),
         ("setup", AnyView(SetupView())),
+        ("layouts", AnyView(LayoutsShowcaseView())),
     ]
     batteryMonitor.refresh()
     for (name, view) in items {

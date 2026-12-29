@@ -1,179 +1,231 @@
-# NirTab
+<p align="center">
+  <img src="docs/assets/icon.png" width="128" height="128" alt="NirTab App Icon">
+</p>
 
-A Windows-style ⌘Tab window switcher and window layout tool for macOS. Native Swift, no dependencies.
+<h1 align="center">NirTab</h1>
 
-Hold ⌘ and press Tab to see **every window of every app**, including minimized and hidden windows and apps with no
-open window. Each one shows a live preview. Release ⌘ to jump to the selected window. Minimized windows are restored.
+<p align="center">
+  <strong>Every window, one keystroke away.</strong><br>
+  A fast, native macOS <code>⌘Tab</code> window switcher and graphic window layout tool built in Swift with zero dependencies.
+</p>
+
+<p align="center">
+  <a href="https://github.com/nirli-439/NirTab/releases"><img src="https://img.shields.io/github/v/release/nirli-439/NirTab?label=Release&color=5E5CE6" alt="Latest Release"></a>
+  <img src="https://img.shields.io/badge/macOS-14%2B-0A84FF?logo=apple&logoColor=white" alt="macOS 14+">
+  <img src="https://img.shields.io/badge/Apple_Silicon_%26_Intel-Universal-30D158" alt="Universal Binary">
+  <img src="https://img.shields.io/badge/Swift-5-F05138?logo=swift&logoColor=white" alt="Swift 5">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/nirli-439/NirTab/releases"><strong>Download Latest Release</strong></a> ·
+  <a href="#window-layouts">Window Layouts</a> ·
+  <a href="#screenshots">Screenshots</a> ·
+  <a href="#built-in-tools">Tools</a> ·
+  <a href="#build-from-source">Build</a>
+</p>
+
+---
+
+Hold **⌘** and press **Tab** to see **every window of every app** — including minimized and hidden windows and apps with no open window — each with a live preview and Activity Monitor–style memory footprint. Release **⌘** to jump straight to the selected window (minimized windows restore automatically).
+
+## Highlights
+
+- **Windows-style `⌘Tab` switcher** — live previews via ScreenCaptureKit, saved thumbnails for minimized windows, memory usage (orange at 2 GB+), and badges for minimized, hidden, and windowless apps.
+- **Graphic Window Layouts menu** — click a mini-display tile in the quick picker or browse 144 actions grouped into visual categories with exact procedural screen icons.
+- **Multi-display window controls** — snap to halves/thirds/quarters/sixths/eighths/ninths/twelfths/sixteenths, send windows to neighboring displays, or swap front windows across displays.
+- **Capture & Annotate (`⌘⇧4`)** — Retina multi-display capture with crosshair, magnifier, Markup-style editor, Vision OCR text copy, and instant copy/save.
+- **All-in-one menu bar toolkit** — Battery Health monitor, Clipboard History (`⌥⌘V`), Document-to-Markdown converter, Coffee Break timer, Pomodoro, Keep Mac Awake, and optional AI app shortcuts.
+- **Zero dependencies, native Swift** — self-updating, lightweight, and keeps Accessibility & Screen Recording permissions across releases.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/window-layouts.png" height="360" alt="Graphic Window Layouts Menu"><br>
+      <sub><strong>Graphic Window Layouts</strong> — visual quick picker & categorized mini-screen icons</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/capture-editor.png" height="360" alt="Capture and Annotate Editor"><br>
+      <sub><strong>Capture &amp; Annotate</strong> — macOS Markup-style editor with arrows, shapes, text &amp; OCR</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/settings.png" height="360" alt="NirTab Settings"><br>
+      <sub><strong>Settings</strong> — shortcuts, switcher style, background, and layout presets</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/setup.png" height="360" alt="Setup Checklist"><br>
+      <sub><strong>Setup Checklist</strong> — live verification for permissions and shortcut health</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/battery.png" height="300" alt="Battery Health Popup"><br>
+      <sub><strong>Battery Health</strong> — charge, health, mAh capacities, cycles &amp; wattage</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/clipboard.png" height="300" alt="Clipboard History"><br>
+      <sub><strong>Clipboard History</strong> — recent &amp; pinned text, images, and file references</sub>
+    </td>
+  </tr>
+</table>
 
 ## Install
-1. Download `NirTab-<version>.zip` from [Releases](https://github.com/nirli-439/NirTab/releases), unzip it, and move
-   `NirTab.app` to `/Applications`.
-2. The first time, right-click → **Open**. The app is self-signed, not notarized, so Gatekeeper asks once.
-3. The **Setup checklist** opens and stays until everything works. It has a green check or a fix button for each of:
+
+> Requires **macOS 14 or later** (Apple Silicon or Intel). Quit other `⌘Tab` switchers such as AltTab first.
+
+1. Download `NirTab-<version>.zip` from [Releases](https://github.com/nirli-439/NirTab/releases), unzip it, and move `NirTab.app` to `/Applications`.
+2. On first launch, right-click → **Open** (the app is self-signed, not notarized, so Gatekeeper asks once).
+3. Complete the **Setup Checklist** — each item is verified by a fresh process so macOS permission glitches are caught immediately:
    - Accessibility
    - Screen Recording
-   - the keyboard shortcut being active
-   - being installed in Applications
-   - launch at login (optional)
+   - Keyboard shortcut active
+   - Installed in Applications
+   - Launch at login *(optional)*
 
-   Each permission is checked by a fresh process, which catches the case where System Settings shows a switch as on
-   but macOS still refuses it. You can reopen the checklist anytime: menu bar → More Tools → Setup Checklist.
-
-Requires macOS 14 or later, Apple Silicon or Intel. Quit other ⌘Tab tools such as AltTab first.
+   Reopen anytime from **menu bar → More Tools → Setup Checklist…**.
 
 ## Use
-| Key (while holding ⌘) | Does |
-|---|---|
-| Tab / ⇧Tab, → / ← | next / previous |
-| W · M · F · H | close window · minimize/restore · maximize/restore size · hide app |
-| Q · ⇧Q | quit app · force quit app (unsaved work is lost) |
-| release ⌘ / Esc | switch / cancel |
 
-**Mouse:** hover a tile to select it and show its buttons (close, minimize/restore, maximize, quit; larger red force quit above).
-Click a tile to switch to it.
+### Switcher Shortcuts
 
-**In the switcher**, ←/→ move one tile and ↑/↓ move one row (wrapping within the column).
+| Key (while holding `⌘`) | Action |
+| --- | --- |
+| `Tab` / `⇧Tab`, `→` / `←` | Next / previous window |
+| `↑` / `↓` | Move one row in the switcher grid (wrapping within the column) |
+| `W` | Close window |
+| `M` | Minimize / restore window |
+| `F` | Maximize / restore window size |
+| `H` | Hide app |
+| `Q` / `⇧Q` | Quit app / force quit app *(unsaved work is lost)* |
+| Release `⌘` / `Esc` | Switch to selected window / cancel |
 
-**Move the front window:** ⌥⌘ + ←/→/↑/↓ snaps it to the left/right/top/bottom half of its display.
-⌃⌥⌘ + an arrow sends it to the nearest display in that direction, keeping its size and relative position where possible.
-An arrow with no display in that direction does nothing.
-⌃⌥⌘S swaps the front window with the top window on the other display: each takes the other's place and size
-(with 3+ displays, the display to the right, wrapping). The front window stays focused. Some macOS apps do not allow their windows to be moved or resized.
+**Mouse:** hover a tile to select it and reveal quick-action buttons (close, minimize/restore, maximize, quit, and force quit). Click a tile to switch to it.
 
-**Five custom shortcuts:** Settings → Custom shortcuts. For each slot, choose a window action, click **Record…**,
-then press ⌘, ⌥ or ⌃ (optionally ⇧) plus a key. Changes work immediately. **Clear** disables a slot.
-Custom shortcuts override the built-in window movement shortcuts; if two slots use the same keys, the first wins.
+### Window Movement Shortcuts
 
-**Window layouts:** The menu bar → Window Layouts offers halves, thirds, quarters, sixths, eighths, ninths,
-twelfths and sixteenths; vertical sizes, moving/resizing, display targeting, restore, stacked-window cycling,
-and tiling/cascading windows. Settings → Window layouts lets you record or clear a shortcut for each action,
-select Rectangle's recommended keyboard defaults or the older Spectacle preset, set a screen-edge gap,
-configure row/column tiling limits, and ignore chosen apps. Middle/extra mouse buttons can be recorded as shortcuts.
-NirTab's existing ⌥⌘ and ⌃⌥⌘ arrow shortcuts keep priority where they overlap.
-Enable **Snap windows by dragging to screen edges** to get a footprint and snap on release; this is off by default.
-Other apps may constrain the resulting window size or position.
-Actions can also be triggered without activating NirTab via `open -g 'nirtab://execute-action?name=left-half'`.
+| Shortcut | Action |
+| --- | --- |
+| `⌥⌘` + `←` `→` `↑` `↓` | Snap front window to the left / right / top / bottom half of its display |
+| `⌃⌥⌘` + `←` `→` `↑` `↓` | Move front window to the nearest display in that direction (preserves size & relative position) |
+| `⌃⌥⌘S` | Swap front window with the top window on the other display (cycles right on 3+ displays) |
 
-**Experimental features** (menu bar → Experimental; clipboard history and Pomodoro are off by default):
-- **AI app icons** (on by default): Claude, ChatGPT, Gemini and ArtCraft icons in the menu bar. A click opens the app;
-  if it isn't installed, NirTab offers to download it from the official source, checks it with Gatekeeper
-  (signed + notarized), installs it in /Applications and opens it. Gemini has no Mac download, so it opens gemini.google.com.
-- **Clipboard history**: ⌥⌘V shows copied text, images/media and file references. Copy an entry back to the clipboard,
-  pin it, or delete it. Up to 50 recent and 20 pinned items (16 MB per capture). Stored **unencrypted** in
-  `~/Documents/NirTab/Clipboard/`; file entries reference the original file, rather than duplicating it.
-  Disabling stops capture but keeps saved history until you delete it.
-  Enable **Clipboard Menu-Bar Icon** in Experimental for a separate clipboard icon; click it to open
-  history. The preference survives restarts; disabling clipboard history hides the icon without clearing the preference.
-- **Automatically copy screenshots**: With Clipboard history on, ⌘⇧3 (full screen)
-  copies the image to the clipboard and saves it in history under `~/Documents/NirTab/Clipboard/`. Screenshots taken this
-  way are not also saved on the Desktop. Turn this off in Experimental or Settings to restore macOS's normal
-  file-saving shortcut. ⌘⇧4 always opens NirTab's Capture & Annotate; ⌃⌘⇧3/4 still use macOS's built-in clipboard shortcut.
-- **Pomodoro**: a second menu-bar icon shows the countdown. Start/pause/reset focus sessions or start a break from its
-  menu. A coffee popup appears when focus ends and the break timer starts. Configure focus/break minutes in Settings.
-- **Keep Mac awake**: turn on the separate cup from Experimental (Keep Mac Awake). Click the cup to start/stop preventing sleep;
-  right-click for independent display/idle/disk/system choices and an optional 15-minute–8-hour or custom auto-off timer.
-  The cup can return at login, but sleep prevention does not resume until you click it. Inspired by Caffeinate (MIT).
+**Five custom shortcuts:** **Settings → Custom shortcuts** lets you bind any window action to a custom combo (`⌘`, `⌥`, or `⌃`, optionally `⇧`, plus a key). Custom slots take priority over built-in movement shortcuts; if two slots share the same keys, the first wins.
 
-**Coffee Break** (menu bar → Tools): start a standalone 5-, 10- or 15-minute break without enabling Pomodoro.
-A separate cup shows the countdown; click it to pause/resume, restart or cancel. A popup and sound mark the end.
-No focus session starts afterward, and quitting/restarting NirTab clears the break. This does not keep the Mac awake.
+*(Some macOS apps restrict how their windows may be moved or resized.)*
 
-**More Tools → Battery Health…** (coconutBattery-style) opens a built-in popup with current charge, battery health (full charge
-capacity / design capacity), capacities in mAh, cycle count, temperature, voltage and adapter wattage. It refreshes
-every 10 seconds while open; **Refresh** updates immediately. Missing sensors show **Unavailable**, and desktops
-without a battery show an empty state. Also opens via `open -g 'nirtab://battery'`.
-This is an independent Mac battery monitor inspired by coconutBattery, not the proprietary app embedded or bundled.
-iPhone/iPad monitoring, battery history and coconutBattery's other features are not included.
+## Window Layouts
 
-**More Tools → Install DisplayLink Manager…** opens Synaptics' official macOS downloads page. Choose the installer there and follow
-its setup instructions; NirTab does not silently install drivers or change Screen Recording permissions.
+Open **menu bar → Window Layouts** for a **visual icon grid** of the most-used snaps (halves, quarters, thirds, maximize, almost maximize, center, and tile all) — hover any tile to see its tooltip and click to snap instantly.
 
-**Capture & Annotate…** (menu bar, or `open -g 'nirtab://capture'`) captures every display at full
-resolution, then lets you select an area on any display, or drag across several: the screens dim slightly, a crosshair shows the pointer's x, y,
-a magnifier circle shows the pixels under it, and dragging
-shows the selection's width × height (click or Return = the display under the pointer, Esc = cancel). The editor follows macOS Markup:
-a native toolbar with Arrow / Rectangle / Oval / Text / Crop (keys A R O T C), Shape Style (3 line widths), Shadow
-(off + 3 levels), Color (8 Markup colors), Undo (⌘Z) and Clear All; the red trash discards the capture; the title bar shows the image size. Text is typed
-right on the image (click, type, Return). **Copy** (⌘C) copies a PNG (also added to clipboard history if enabled),
-**Save…** (⌘S) saves it, Esc closes; **Copy Text** uses macOS Vision OCR to copy recognized text. This is an independent implementation inspired
-by Capso's workflow; **not a copy of Capso's BSL source**.
-Capso's custom area/window/scroll capture tools, video/GIF editor, webcam, visual OCR selection, translation, cloud sharing, and full
-annotation editor are not included.
+Below the quick grid, all **144 layout actions** are grouped into clean visual submenus, each drawn with a live template mini-screen icon matching its exact target geometry:
 
-**Convert Copied Document** (menu bar → Tools): copy a document in Finder (⌘C), then pick how to convert it:
-**Copy as Markdown** (replaces the clipboard with the Markdown), **Save as .md Next to File** (reveals it in Finder)
-or **Save as .md and Open**. Works with Word, PowerPoint, Excel, PDF (text-based), RTF, EPUB, CSV and OpenDocument;
-several copied files are converted together. Conversion uses [anydoc](https://github.com/firecrawl/anydoc) (MIT, by
-Firecrawl) and runs locally. It needs Node.js: NirTab uses a global `anydoc` if installed
-(`npm install -g @firecrawl/anydoc`), else `npx @firecrawl/anydoc` (downloaded on first use). Scanned PDFs get an extra
-**OCR & Copy as Markdown** option that **uploads the file to Firecrawl Parse**; nothing is uploaded otherwise.
-A small toast at the top of the screen shows progress and the result.
+| Group | Includes |
+| --- | --- |
+| **Halves & Quarters** | Left/right/center/top/bottom halves, four corners |
+| **Thirds & Fourths** | Horizontal & vertical thirds/two-thirds, fourths, three-fourths |
+| **Sixths & Eighths** | Grid sixths/eighths and vertical slices |
+| **Ninths & Corner Thirds** | Full 3×3 grid plus corner thirds |
+| **Twelfths & Sixteenths** | Full 4×3 and 4×4 tiling grids |
+| **Size & Position** | Maximize, almost maximize, center, resize/step, double/halve, move to edges, restore |
+| **Tile & Stack** | Tile all / active app / rows / columns, cascade, reverse, cycle stacked windows |
+| **Displays** | Next/previous display, swap displays, jump to Display 1–9 |
 
-**Tiles show:**
-- a window preview, plus the last picture taken of minimized windows
-- the app's memory, counting its helper processes the way Activity Monitor does (orange at 2 GB or more)
-- badges for minimized, hidden, and no window
+In **Settings → Window layouts** you can:
+- Record, reset, or clear a keyboard or mouse-button shortcut for any action.
+- Switch between **Rectangle**'s recommended defaults and the **Spectacle** preset (existing `⌥⌘` and `⌃⌥⌘` arrow shortcuts keep priority where they overlap).
+- Set a **screen-edge gap** (`0–60 pt`), configure row/column tiling limits, and ignore specific apps.
+- Enable **Snap windows by dragging to screen edges** (off by default) for a live blue drop footprint while dragging a title bar.
 
-Order is most recently used. Minimized, hidden and windowless entries go last.
+### Automation URL Scheme
 
-**Settings** (menu bar icon → Settings…):
-- hold key: ⌘ / ⌥ / ⌃
-- where minimized windows go
-- show hidden apps, show apps with no window
-- exclude apps by name
-- previews on/off, memory on/off, tile size
-- switcher style: default auto-fit grid, compact list, or custom grid (1–8 windows per row; limited by display width)
-- switcher background: choose an image (stored as a resized local copy) or restore the default glass
-- which screen the switcher opens on
-- window movement shortcuts, five custom key bindings, and per-action layout shortcuts
-- launch at login
+Trigger any layout action or built-in tool without activating NirTab:
 
-## Updates
-Menu bar → **Check for Updates…** downloads the latest release, replaces the app and restarts it. You don't have to
-grant Accessibility or Screen Recording again. macOS ties those grants to the app's bundle id, signing certificate
-and path, and every release keeps all three the same.
-
-## Build from source
 ```bash
-./build.sh            # build, install to /Applications, restart
-./build.sh --release  # universal build + NirTab-<version>.zip (what CI runs)
-/Applications/NirTab.app/Contents/MacOS/NirTab --list     # what the switcher would show, with memory and previews
-swift re/e2e.swift    # live check: minimize → listed with preview → restored through the real switcher
-/Applications/NirTab.app/Contents/MacOS/NirTab --test-layout  # layout geometry checks
-/Applications/NirTab.app/Contents/MacOS/NirTab --test-rectangle-ui # all layout menu actions and Settings
-/Applications/NirTab.app/Contents/MacOS/NirTab --test-recorder # shortcut recorder check
-/Applications/NirTab.app/Contents/MacOS/NirTab --test-background # image import/resize check
-/Applications/NirTab.app/Contents/MacOS/NirTab --test-extras # clipboard and timer checks
-/Applications/NirTab.app/Contents/MacOS/NirTab --snapshot-ui /tmp/nirtab-ui # render every window/popup/toast, light + dark, to PNGs
-/Applications/NirTab.app/Contents/MacOS/NirTab --test-docconvert ~/Downloads/some.docx # convert a copied file to Markdown (overwrites the clipboard)
-/Applications/NirTab.app/Contents/MacOS/NirTab --test-caffeinate # in-memory sleep assertion/menu checks
-/Applications/NirTab.app/Contents/MacOS/NirTab --test-coffee-break # one-shot break timer and completion popup
-/Applications/NirTab.app/Contents/MacOS/NirTab --test-battery # battery parsing, popup and refresh lifecycle
-/Applications/NirTab.app/Contents/MacOS/NirTab --test-capture # image annotation and OCR checks
-/Applications/NirTab.app/Contents/MacOS/NirTab -layout list --test-styles # live layout and scroll check
-swift re/move-e2e.swift  # live check: all four halves and both display directions
-swift re/move-e2e.swift --rectangle --rectangle-url # live layout shortcuts and URL action
+open -g 'nirtab://execute-action?name=left-half'
+open -g 'nirtab://execute-action?name=tile-all'
+open -g 'nirtab://capture'
+open -g 'nirtab://battery'
 ```
-A local build has **Update (rebuild from source)** in its menu instead of Check for Updates.
+
+## Built-in Tools
+
+- **Capture & Annotate…** (`⌘⇧4` or `nirtab://capture`) — captures every display at Retina resolution with a dim overlay, crosshair coordinates, pixel magnifier, and drag-to-select across displays (click or `Return` captures the display under the pointer; `Esc` cancels). The native Markup-style editor provides Arrow (`A`), Rectangle (`R`), Oval (`O`), Text (`T`), Crop (`C`), 3 line widths, shadow levels, 8 colors, Undo (`⌘Z`), Clear All, red trash discard, **Copy** (`⌘C`), **Save…** (`⌘S`), and **Copy Text** (macOS Vision OCR). Independent implementation inspired by Capso's workflow; no Capso BSL source is used.
+- **Convert Copied Document** (menu bar → Tools) — copy a file in Finder (`⌘C`), then choose **Copy as Markdown**, **Save as .md Next to File**, or **Save as .md and Open**. Supports Word, PowerPoint, Excel, text-based PDF, RTF, EPUB, CSV, and OpenDocument (including multiple files at once). Powered locally by [anydoc](https://github.com/firecrawl/anydoc) (MIT, by Firecrawl) via Node.js (`npm install -g @firecrawl/anydoc`, or `npx @firecrawl/anydoc` automatically). Scanned PDFs also offer **OCR & Copy as Markdown**, which uploads the file to Firecrawl Parse; nothing is uploaded otherwise.
+- **Coffee Break** (menu bar → Tools) — standalone 5-, 10-, or 15-minute break cup with countdown, pause/resume, restart, cancel, and end popup + sound. Does not start a focus session or keep the Mac awake.
+- **Battery Health…** (menu bar → More Tools, or `nirtab://battery`) — coconutBattery-style popup showing current charge, health (full charge / design capacity), mAh capacities, cycle count, temperature, voltage, and adapter wattage, refreshing every 10 seconds while open. Independent Mac monitor (no proprietary code, iOS device monitoring, or history).
+- **Install DisplayLink Manager…** (menu bar → More Tools) — opens Synaptics' official macOS downloads page without silently installing drivers.
+
+### Experimental Features
+
+Toggle from **menu bar → Experimental** *(clipboard history and Pomodoro are off by default)*:
+
+- **AI app icons** *(on by default)* — Claude, ChatGPT, Gemini, and ArtCraft icons in the menu bar. Click to open; if missing, NirTab can download from the official source, verify Gatekeeper (signed + notarized), install to `/Applications`, and launch (Gemini opens `gemini.google.com`).
+- **Clipboard history** (`⌥⌘V`) — stores up to 50 recent and 20 pinned items (16 MB max per capture) including text, images/media, and file references. Stored **unencrypted** in `~/Documents/NirTab/Clipboard/` (file entries reference originals instead of duplicating them). Includes an optional **Clipboard Menu-Bar Icon**.
+- **Auto-copy screenshots (`⌘⇧3`)** — with Clipboard history enabled, full-screen captures copy straight to the clipboard and history instead of cluttering the Desktop. Turn off to restore macOS's default behavior. (`⌘⇧4` opens Capture & Annotate; `⌃⌘⇧3/4` still use macOS's built-in clipboard capture.)
+- **Pomodoro timer** — separate menu-bar countdown icon with focus/break controls and a coffee popup when focus ends.
+- **Keep Mac awake** — optional cup icon inspired by Caffeinate (MIT). Click to toggle sleep prevention; right-click for independent display/idle/disk/system options and optional 15 min – 8 hr / custom auto-off timers.
+
+## Settings & Updates
+
+Open **menu bar → Settings…** (`⌘,`) to customize:
+- Hold key (`⌘` / `⌥` / `⌃`), minimized-window placement, hidden/windowless app visibility, and excluded apps.
+- Previews and memory toggles, tile size, and which screen opens the switcher.
+- Switcher style: auto-fit grid, compact list, or custom grid (1–8 windows per row).
+- Switcher background: pick a custom image (stored as a resized local copy) or restore default glass.
+- Window movement shortcuts, five custom bindings, and per-action layout shortcuts.
+- Launch at login.
+
+**Updates:** **menu bar → Check for Updates…** downloads the latest release, replaces `/Applications/NirTab.app`, and restarts while preserving Accessibility and Screen Recording grants (same bundle ID, signing certificate, and path). Local builds show **Update (rebuild from source)** instead.
+
+## Build from Source
+
+```bash
+./build.sh            # build, install to /Applications, and restart
+./build.sh --release  # universal build + NirTab-<version>.zip (used by CI)
+```
+
+### Verification & Self-Tests
+
+```bash
+/Applications/NirTab.app/Contents/MacOS/NirTab --list                    # switcher entries, memory & previews
+/Applications/NirTab.app/Contents/MacOS/NirTab --test-layout             # layout geometry & shortcut lookup
+/Applications/NirTab.app/Contents/MacOS/NirTab --test-rectangle-ui       # all 144 layout menu actions & Settings
+/Applications/NirTab.app/Contents/MacOS/NirTab --test-recorder           # shortcut recorder check
+/Applications/NirTab.app/Contents/MacOS/NirTab --test-background         # background image import/resize
+/Applications/NirTab.app/Contents/MacOS/NirTab --test-extras             # clipboard & timer checks
+/Applications/NirTab.app/Contents/MacOS/NirTab --test-caffeinate         # sleep assertion & menu checks
+/Applications/NirTab.app/Contents/MacOS/NirTab --test-coffee-break       # break timer & popup check
+/Applications/NirTab.app/Contents/MacOS/NirTab --test-battery            # battery parsing & refresh lifecycle
+/Applications/NirTab.app/Contents/MacOS/NirTab --test-capture            # annotation & OCR checks
+/Applications/NirTab.app/Contents/MacOS/NirTab --snapshot-ui /tmp/ui     # render all windows, light + dark, to PNG
+/Applications/NirTab.app/Contents/MacOS/NirTab --test-docconvert ~/Downloads/some.docx
+/Applications/NirTab.app/Contents/MacOS/NirTab -layout list --test-styles
+swift re/e2e.swift                                                       # live minimize → preview → restore
+swift re/move-e2e.swift --rectangle --rectangle-url                      # live snaps, displays & URL action
+```
 
 ## Releasing
-Push a tag, or run the **Release** workflow by hand with a version number:
+
+Push a tag or run the **Release** workflow manually with a version number:
+
 ```bash
-git tag v0.17 && git push origin v0.17
+git tag v0.22 && git push origin v0.22
 ```
-`.github/workflows/release.yml` then builds a universal app on a macOS runner, signs it, smoke-tests it and publishes
-`NirTab-0.17.zip` as a GitHub release. Installed copies pick it up via Check for Updates.
 
-### Signing
-All releases must be signed with the same certificate, otherwise every user would have to grant permissions again
-after updating. The project uses a self-signed code-signing certificate named `NirTab Signing`. CI reads it from two
-repository secrets:
-- `SIGNING_CERT_P12`: the `.p12` file, base64-encoded
-- `SIGNING_CERT_PASSWORD`: its password
+`.github/workflows/release.yml` builds a universal binary on a macOS runner, signs it, smoke-tests it, and publishes `NirTab-<version>.zip` to GitHub Releases.
 
-Keep a backup of the `.p12` file. If it's lost, the next release forces every user to re-grant permissions once.
+### Code Signing
 
-To create a certificate (for a fork), and to sign local builds with it:
+All releases must share the same certificate so macOS preserves permissions across updates. CI reads:
+- `SIGNING_CERT_P12` — base64-encoded `.p12`
+- `SIGNING_CERT_PASSWORD` — its password
+
+Keep a backup of your `.p12`. To generate one for a fork:
+
 ```bash
 openssl req -x509 -newkey rsa:2048 -keyout k.pem -out cert.pem -days 7300 -nodes -subj "/CN=NirTab Signing" \
   -addext "keyUsage=critical,digitalSignature" -addext "extendedKeyUsage=critical,codeSigning"
@@ -183,28 +235,25 @@ base64 -i nirtab.p12 | gh secret set SIGNING_CERT_P12           # CI
 gh secret set SIGNING_CERT_PASSWORD
 ```
 
-## How it works
-- **Window list:** each app's Accessibility tree (`kAXWindowsAttribute`), ordered by the window server's z-order
-  (`CGWindowListCopyWindowInfo`).
-- **Window ids:** `_AXUIElementGetWindow`. This is the one private call NirTab makes. It has been stable for over 10
-  years, and most window managers rely on it.
-- **Previews:** ScreenCaptureKit. macOS can't capture a minimized window (error -3811), so NirTab saves each window's
-  picture while it's visible: on every app switch, every 20 s for the app in front, and right before minimizing it
-  from the switcher. Pictures are kept in `~/Library/Caches/NirTab/thumbs/` so they survive restarts.
-- **Memory:** `proc_pid_rusage` physical footprint for every process, added up per app with
-  `responsibility_get_pid_responsible_for_pid`. That covers Chrome tabs, Electron renderers and XPC helpers, and
-  takes about 15 ms. macOS has no per-window memory figure.
-- **Keys:** a `CGEventTap` catches ⌘Tab before the system switcher does; a two-second check restores a disabled tap or retries a failed one.
+## How It Works
 
-### Limits
-- **Current Space only.** Windows on other desktops need private SkyLight calls that break between macOS releases.
-- No search-as-you-type yet.
+- **Window list:** each app's Accessibility tree (`kAXWindowsAttribute`), ordered by the window server's z-order (`CGWindowListCopyWindowInfo`).
+- **Window IDs:** `_AXUIElementGetWindow` — the one private call NirTab uses (stable for 10+ years and standard across macOS window managers).
+- **Previews:** ScreenCaptureKit. Since macOS cannot capture minimized windows (error `-3811`), NirTab caches each window while visible (on app switch, every 20 s for the frontmost app, and right before minimizing) under `~/Library/Caches/NirTab/thumbs/`.
+- **Memory:** `proc_pid_rusage` physical footprint summed per app via `responsibility_get_pid_responsible_for_pid` (~15 ms total, covering Chrome tabs, Electron renderers, and XPC helpers).
+- **Keys:** a `CGEventTap` intercepts `⌘Tab` before the system switcher; a 2-second watchdog restores a disabled tap or retries a failed one.
+
+### Known Limits
+
+- **Current Space only** (windows on other desktops require fragile private SkyLight APIs).
+- No search-as-you-type in the switcher yet.
 
 ## Credits
-Inspired by [AltTab](https://github.com/lwouis/alt-tab-macos) (GPL-3.0). NirTab is an independent reimplementation
-and contains no AltTab code or artwork.
-Window-layout actions are independently implemented based on the behavior documented by
-[Rectangle](https://github.com/rxhanson/Rectangle) (MIT); no Rectangle source or artwork is included.
+
+- Inspired by [AltTab](https://github.com/lwouis/alt-tab-macos) (GPL-3.0). Independent reimplementation; contains no AltTab code or artwork.
+- Window-layout behavior independently implemented based on [Rectangle](https://github.com/rxhanson/Rectangle) (MIT); no Rectangle source or artwork is included.
+- Document conversion powered by [anydoc](https://github.com/firecrawl/anydoc) (MIT, by Firecrawl).
 
 ## License
+
 [MIT](LICENSE)

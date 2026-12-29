@@ -482,5 +482,296 @@ func testRectangleGeometry() {
     }
     precondition(rectangleShortcut(1, [.maskControl, .maskAlternate, .maskCommand],
                                    in: UserDefaults(suiteName: "nirtab-swap-test-\(UUID())")!) == "swap-displays")
+    let groupedIds = rectangleLayoutGroups.flatMap(\.ids)
+    precondition(groupedIds.count == rectangleActions.count && Set(groupedIds) == Set(rectangleActions.map(\.0)),
+                 "layout groups must cover every rectangle action once")
+    for (action, _) in rectangleActions {
+        let icon = rectangleLayoutIcon(action)
+        precondition(icon.size.width > 0 && icon.size.height > 0 && icon.isTemplate, "invalid icon for \(action)")
+    }
     print("rectangle geometry PASS")
+}
+
+// MARK: - Graphic Layout Icons & Visual Quick Picker
+
+let rectangleLayoutGroups: [(title: String, iconAction: String, ids: [String])] = [
+    ("Halves & Quarters", "left-half", [
+        "left-half", "right-half", "center-half", "top-half", "bottom-half",
+        "top-left", "top-right", "bottom-left", "bottom-right"
+    ]),
+    ("Thirds & Fourths", "first-third", [
+        "first-third", "center-third", "last-third",
+        "first-two-thirds", "center-two-thirds", "last-two-thirds",
+        "top-vertical-third", "middle-vertical-third", "bottom-vertical-third",
+        "top-vertical-two-thirds", "bottom-vertical-two-thirds",
+        "first-fourth", "second-fourth", "third-fourth", "last-fourth",
+        "first-three-fourths", "center-three-fourths", "last-three-fourths"
+    ]),
+    ("Sixths", "top-left-sixth", [
+        "top-left-sixth", "top-center-sixth", "top-right-sixth",
+        "bottom-left-sixth", "bottom-center-sixth", "bottom-right-sixth",
+        "first-vertical-sixth", "second-vertical-sixth", "third-vertical-sixth",
+        "fourth-vertical-sixth", "fifth-vertical-sixth", "last-vertical-sixth"
+    ]),
+    ("Eighths", "top-left-eighth", [
+        "top-left-eighth", "top-center-left-eighth", "top-center-right-eighth", "top-right-eighth",
+        "bottom-left-eighth", "bottom-center-left-eighth", "bottom-center-right-eighth", "bottom-right-eighth",
+        "first-vertical-eighth", "second-vertical-eighth", "third-vertical-eighth", "fourth-vertical-eighth",
+        "fifth-vertical-eighth", "sixth-vertical-eighth", "seventh-vertical-eighth", "last-vertical-eighth"
+    ]),
+    ("Ninths & Corner Thirds", "middle-center-ninth", [
+        "top-left-ninth", "top-center-ninth", "top-right-ninth",
+        "middle-left-ninth", "middle-center-ninth", "middle-right-ninth",
+        "bottom-left-ninth", "bottom-center-ninth", "bottom-right-ninth",
+        "top-left-third", "top-right-third", "bottom-left-third", "bottom-right-third"
+    ]),
+    ("Twelfths", "top-left-twelfth", [
+        "top-left-twelfth", "top-center-left-twelfth", "top-center-right-twelfth", "top-right-twelfth",
+        "middle-left-twelfth", "middle-center-left-twelfth", "middle-center-right-twelfth", "middle-right-twelfth",
+        "bottom-left-twelfth", "bottom-center-left-twelfth", "bottom-center-right-twelfth", "bottom-right-twelfth"
+    ]),
+    ("Sixteenths", "top-left-sixteenth", [
+        "top-left-sixteenth", "top-center-left-sixteenth", "top-center-right-sixteenth", "top-right-sixteenth",
+        "upper-middle-left-sixteenth", "upper-middle-center-left-sixteenth", "upper-middle-center-right-sixteenth", "upper-middle-right-sixteenth",
+        "lower-middle-left-sixteenth", "lower-middle-center-left-sixteenth", "lower-middle-center-right-sixteenth", "lower-middle-right-sixteenth",
+        "bottom-left-sixteenth", "bottom-center-left-sixteenth", "bottom-center-right-sixteenth", "bottom-right-sixteenth"
+    ]),
+    ("Size & Position", "almost-maximize", [
+        "maximize", "almost-maximize", "maximize-height",
+        "center", "center-prominently", "smaller", "larger",
+        "larger-width", "smaller-width", "larger-height", "smaller-height",
+        "double-height-up", "double-height-down", "halve-height-up", "halve-height-down",
+        "double-width-left", "double-width-right", "halve-width-left", "halve-width-right",
+        "move-left", "move-right", "move-up", "move-down",
+        "left-todo", "right-todo", "specified", "restore"
+    ]),
+    ("Tile & Stack", "tile-all", [
+        "tile-all", "tile-active-app", "tile-rows", "tile-columns",
+        "cascade-all", "cascade-active-app", "reverse-all",
+        "cycle-stacked-windows", "cycle-stacked-windows-backward"
+    ]),
+    ("Displays", "swap-displays", [
+        "next-display", "previous-display", "swap-displays",
+        "display-one", "display-two", "display-three", "display-four",
+        "display-five", "display-six", "display-seven", "display-eight", "display-nine"
+    ])
+]
+
+private var rectangleIconCache: [String: NSImage] = [:]
+
+func rectangleLayoutIcon(_ action: String, size: NSSize = NSSize(width: 24, height: 15)) -> NSImage {
+    let key = "\(action)@\(Int(size.width))x\(Int(size.height))"
+    if let cached = rectangleIconCache[key] { return cached }
+    let img = NSImage(size: size, flipped: false) { bounds in
+        let outer = bounds.insetBy(dx: 0.75, dy: 0.75)
+        let inner = outer.insetBy(dx: 2.0, dy: 2.0)
+        let stroke = NSColor.labelColor
+        stroke.setStroke()
+        stroke.setFill()
+
+        func drawFrame(_ rect: NSRect = outer, radius: CGFloat = 2.4, lineWidth: CGFloat = 1.15) {
+            let p = NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
+            p.lineWidth = lineWidth
+            p.stroke()
+        }
+        func fillCell(_ rect: NSRect, radius: CGFloat = 1.1, alpha: CGFloat = 0.92) {
+            let p = NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
+            NSColor.labelColor.withAlphaComponent(alpha).setFill()
+            p.fill()
+        }
+
+        // Special non-single-rect actions
+        switch action {
+        case "tile-all", "tile-active-app":
+            drawFrame()
+            let gap: CGFloat = 1.4
+            let w = (inner.width - gap) / 2, h = (inner.height - gap) / 2
+            for r in 0..<2 {
+                for c in 0..<2 {
+                    fillCell(NSRect(x: inner.minX + CGFloat(c) * (w + gap),
+                                    y: inner.minY + CGFloat(r) * (h + gap), width: w, height: h),
+                             radius: 0.8, alpha: (action == "tile-active-app" && r == 1 && c == 0) ? 0.35 : 0.9)
+                }
+            }
+            return true
+        case "tile-rows":
+            drawFrame()
+            let gap: CGFloat = 1.4
+            let h = (inner.height - gap * 2) / 3
+            for r in 0..<3 {
+                fillCell(NSRect(x: inner.minX, y: inner.minY + CGFloat(r) * (h + gap), width: inner.width, height: h), radius: 0.7)
+            }
+            return true
+        case "tile-columns":
+            drawFrame()
+            let gap: CGFloat = 1.4
+            let w = (inner.width - gap * 2) / 3
+            for c in 0..<3 {
+                fillCell(NSRect(x: inner.minX + CGFloat(c) * (w + gap), y: inner.minY, width: w, height: inner.height), radius: 0.7)
+            }
+            return true
+        case "cascade-all", "cascade-active-app", "reverse-all":
+            drawFrame()
+            for i in 0..<3 {
+                let off = CGFloat(i) * 2.0
+                let box = NSRect(x: inner.minX + off, y: inner.maxY - inner.height * 0.62 - off * 0.75,
+                                 width: inner.width * 0.62, height: inner.height * 0.62)
+                if i == 2 { fillCell(box, radius: 1.0, alpha: 0.92) }
+                else {
+                    fillCell(box, radius: 1.0, alpha: 0.25)
+                    let p = NSBezierPath(roundedRect: box, xRadius: 1.0, yRadius: 1.0)
+                    p.lineWidth = 0.85; stroke.setStroke(); p.stroke()
+                }
+            }
+            return true
+        case "cycle-stacked-windows", "cycle-stacked-windows-backward":
+            drawFrame()
+            let back = NSRect(x: inner.minX + 2.2, y: inner.minY + 2.2, width: inner.width - 3.0, height: inner.height - 3.0)
+            let p = NSBezierPath(roundedRect: back, xRadius: 1.0, yRadius: 1.0)
+            p.lineWidth = 0.9; NSColor.labelColor.withAlphaComponent(0.45).setStroke(); p.stroke()
+            let front = NSRect(x: inner.minX + 0.4, y: inner.minY + 0.4, width: inner.width - 3.0, height: inner.height - 3.0)
+            fillCell(front, radius: 1.0, alpha: 0.92)
+            return true
+        case "next-display", "previous-display", "swap-displays":
+            let gap: CGFloat = 2.0
+            let dw = (outer.width - gap) / 2
+            let left = NSRect(x: outer.minX, y: outer.minY + 1.0, width: dw, height: outer.height - 2.0)
+            let right = NSRect(x: left.maxX + gap, y: outer.minY + 1.0, width: dw, height: outer.height - 2.0)
+            drawFrame(left, radius: 1.8, lineWidth: 1.05)
+            drawFrame(right, radius: 1.8, lineWidth: 1.05)
+            if action == "next-display" { fillCell(right.insetBy(dx: 1.8, dy: 1.8), radius: 0.8) }
+            else if action == "previous-display" { fillCell(left.insetBy(dx: 1.8, dy: 1.8), radius: 0.8) }
+            else {
+                fillCell(left.insetBy(dx: 1.8, dy: 1.8), radius: 0.8, alpha: 0.9)
+                fillCell(right.insetBy(dx: 1.8, dy: 1.8), radius: 0.8, alpha: 0.42)
+            }
+            return true
+        case "restore":
+            drawFrame()
+            let arc = NSBezierPath()
+            arc.lineWidth = 1.25; arc.lineCapStyle = .round; arc.lineJoinStyle = .round
+            let c = NSPoint(x: inner.midX, y: inner.midY)
+            arc.appendArc(withCenter: c, radius: min(inner.width, inner.height) * 0.34, startAngle: 200, endAngle: 460)
+            arc.stroke()
+            return true
+        case "specified":
+            drawFrame()
+            fillCell(inner.insetBy(dx: inner.width * 0.16, dy: inner.height * 0.16), radius: 1.2, alpha: 0.55)
+            return true
+        default:
+            break
+        }
+
+        if action.hasPrefix("display-") {
+            let labels = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
+            let idx = (labels.firstIndex(of: String(action.split(separator: "-").last ?? "")) ?? 0) + 1
+            drawFrame()
+            let attrs: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: max(7, size.height * 0.56), weight: .bold),
+                .foregroundColor: NSColor.labelColor
+            ]
+            let s = NSAttributedString(string: "\(idx)", attributes: attrs)
+            let ts = s.size()
+            s.draw(at: NSPoint(x: outer.midX - ts.width / 2, y: outer.midY - ts.height / 2 + 0.3))
+            return true
+        }
+
+        // Standard geometric target icon, derived directly from rectangleTarget
+        drawFrame()
+        let sample = CGRect(x: inner.minX + inner.width * 0.25, y: inner.minY + inner.height * 0.25,
+                            width: inner.width * 0.5, height: inner.height * 0.5)
+        if let target = rectangleTarget(action, screen: inner, current: sample) {
+            fillCell(target, radius: 1.1, alpha: 0.92)
+        } else {
+            fillCell(sample, radius: 1.1, alpha: 0.65)
+        }
+        return true
+    }
+    img.isTemplate = true
+    rectangleIconCache[key] = img
+    return img
+}
+
+struct QuickLayoutsMenuView: View {
+    let onSelect: (String) -> Void
+    @State private var hovered: String? = nil
+
+    private let rows: [[(String, String)]] = [
+        [("left-half", "Left Half"), ("right-half", "Right Half"), ("top-half", "Top Half"),
+         ("bottom-half", "Bottom Half"), ("maximize", "Maximize")],
+        [("top-left", "Top Left"), ("top-right", "Top Right"), ("bottom-left", "Bottom Left"),
+         ("bottom-right", "Bottom Right"), ("almost-maximize", "Almost Maximize")],
+        [("first-third", "First Third"), ("center-third", "Center Third"), ("last-third", "Last Third"),
+         ("center", "Center"), ("tile-all", "Tile All")]
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            ForEach(rows.indices, id: \.self) { r in
+                HStack(spacing: 5) {
+                    ForEach(rows[r], id: \.0) { action, title in
+                        Button {
+                            onSelect(action)
+                        } label: {
+                            Image(nsImage: rectangleLayoutIcon(action, size: NSSize(width: 30, height: 19)))
+                                .renderingMode(.template)
+                                .foregroundStyle(hovered == action ? Color.white : Color.primary)
+                                .frame(width: 42, height: 28)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .fill(hovered == action ? Color.accentColor : Color.primary.opacity(0.08))
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .strokeBorder(hovered == action ? Color.accentColor : Color.primary.opacity(0.14), lineWidth: 0.75)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                        .help(title)
+                        .onHover { inside in hovered = inside ? action : (hovered == action ? nil : hovered) }
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+    }
+}
+
+// Debug (--snapshot-ui): compact preview of the graphic Window Layouts menu for README / visual review.
+struct LayoutsShowcaseView: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Window Layouts")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 12)
+                .padding(.top, 10)
+                .padding(.bottom, 2)
+            QuickLayoutsMenuView { _ in }
+            Divider().padding(.horizontal, 10).padding(.vertical, 4)
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(rectangleLayoutGroups.indices, id: \.self) { i in
+                    let group = rectangleLayoutGroups[i]
+                    HStack(spacing: 10) {
+                        Image(nsImage: rectangleLayoutIcon(group.iconAction))
+                            .renderingMode(.template)
+                            .foregroundStyle(Color.primary)
+                            .frame(width: 24, height: 15)
+                        Text(group.title)
+                            .font(.system(size: 13))
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 4)
+                }
+            }
+            .padding(.bottom, 10)
+        }
+        .frame(width: 266)
+        .background(Color(nsColor: .windowBackgroundColor))
+    }
 }

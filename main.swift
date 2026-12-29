@@ -1952,13 +1952,27 @@ final class MenuBar: NSObject, NSMenuDelegate {
 
         menu.addItem(.sectionHeader(title: "Windows"))
         let layouts = NSMenu()
-        for start in stride(from: 0, to: rectangleActions.count, by: 16) {
+        let quickItem = NSMenuItem()
+        let quickView = NSHostingView(rootView: QuickLayoutsMenuView { [weak self] action in
+            self?.item.menu?.cancelTracking()
+            DispatchQueue.main.async { rectanglePerform(action) }
+        })
+        quickView.frame = NSRect(x: 0, y: 0, width: 254, height: 112)
+        quickItem.view = quickView
+        layouts.addItem(quickItem)
+        layouts.addItem(.separator())
+        let titlesById = Dictionary(uniqueKeysWithValues: rectangleActions)
+        for (groupTitle, iconAction, ids) in rectangleLayoutGroups {
             let group = NSMenu()
-            for (id, title) in rectangleActions[start..<min(start + 16, rectangleActions.count)] {
+            for id in ids {
+                guard let title = titlesById[id] else { continue }
                 let item = add(group, title, #selector(runLayout(_:)))
                 item.representedObject = id
+                item.image = rectangleLayoutIcon(id)
             }
-            layouts.addItem(submenu("\(rectangleActions[start].1) …", group))
+            let sub = submenu(groupTitle, group)
+            sub.image = rectangleLayoutIcon(iconAction)
+            layouts.addItem(sub)
         }
         menu.addItem(submenu("Window Layouts", layouts, symbol: "rectangle.split.2x1"))
         let front = NSWorkspace.shared.frontmostApplication
